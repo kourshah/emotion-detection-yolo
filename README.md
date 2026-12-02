@@ -4,11 +4,15 @@ Detects faces in an image **and** classifies their emotion in a single pass: **H
 
 **Author:** Kai (Kourosh) Shahram
 
+### ▶ [Try it live in your browser](https://kourshah.github.io/emotion-detection-yolo/)
+Open the link, click **Start camera** and change your expression. The model runs on your own device; no video leaves your computer.
+
 ## Highlights
 - Emotion recognition framed as **object detection**: one model localizes the face and labels the emotion together
 - **Transfer learning** from COCO-pretrained YOLOv8 weights (COCO has no emotion classes)
 - **mAP50 60.5%** across 7 emotion classes
-- Real-time demos: a desktop webcam app (OpenCV) and a browser app (Gradio)
+- **Live browser demo** (GitHub Pages): the model is exported to **ONNX** and runs client-side with **ONNX Runtime Web** (WebGPU, WebAssembly fallback)
+- Desktop demos: a webcam app (OpenCV) and a local web app (Gradio)
 
 ## Approach
 1. **First approach, classification:** FER-2013 (48×48 grayscale faces). A CNN from scratch reached 35.0% accuracy, and an MTCNN face detector + MobileNetV2 classifier reached 45.9%. Classification only names the emotion. It cannot say *where* the face is.
@@ -55,11 +59,20 @@ This work was part of a team project (AASD 4014 Deep Learning II, George Brown P
 
 The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. Only the YOLOv8n code is published here.
 
+## Live browser demo: how it works
+1. The trained PyTorch model is exported to **ONNX** (`yolo export format=onnx`).
+2. A static web page (`docs/`) loads the model with **ONNX Runtime Web**. It uses the GPU through **WebGPU** where available, otherwise **WebAssembly** on the CPU.
+3. Each webcam frame is letterboxed to 640×640, run through the model, and decoded in JavaScript (box decoding + non-maximum suppression). The boxes and emotion labels are drawn on the mirrored video.
+4. Everything runs on the visitor's device: no server, no installation, and the camera video is never uploaded.
+
+The model file (38 MB) is split into two parts under GitHub's 25 MB upload limit and joined in the browser.
+
 ## Repository structure
 ```
 notebooks/emotion_detection_yolov8.ipynb   data analysis, training, evaluation, sample predictions
 demo/webcam_demo.py                        live webcam demo (desktop window)
-demo/app.py                                live webcam demo (browser, Gradio)
+demo/app.py                                local web app (Gradio)
+docs/                                      live browser demo (GitHub Pages): index.html, detector.js, model/
 assets/                                    charts used in this README
 requirements.txt
 ```
@@ -77,7 +90,7 @@ python app.py              # browser app at http://127.0.0.1:7860
 ```
 
 ## Tech stack
-Python · Ultralytics YOLO · PyTorch · OpenCV · Gradio · Roboflow · Google Colab (T4 GPU)
+Python · Ultralytics YOLO · PyTorch · ONNX · ONNX Runtime Web · JavaScript · WebGPU · OpenCV · Gradio · Roboflow · Google Colab (T4 GPU) · GitHub Pages
 
 ## Credits
 Dataset: [emotion-pkesx](https://universe.roboflow.com/munirah-1tk9r/emotion-pkesx/dataset/3) by munirah-1tk9r on Roboflow Universe, CC BY 4.0.

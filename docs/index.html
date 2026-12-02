@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Emotion Detection with YOLO</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --text:#e8eaf0; --muted:#9aa1b0; --accent:#7c5cff; --ok:#2ecc71; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:980px; margin:0 auto; padding:28px 18px 40px; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  .sub { color:var(--muted); margin:0 0 20px; line-height:1.5; }
+  .stage { position:relative; max-height:72vh; background:var(--panel); border-radius:14px; overflow:hidden; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; }
+  canvas { width:100%; height:100%; object-fit:contain; display:none; }
+  video { display:none; }
+  .start { text-align:center; padding:20px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:14px 26px; font-size:17px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .bar { display:flex; flex-wrap:wrap; gap:18px; align-items:center; justify-content:space-between; margin-top:14px; }
+  .emotion { font-size:30px; font-weight:700; min-height:38px; }
+  .meta { color:var(--muted); font-size:14px; }
+  label { color:var(--muted); font-size:14px; }
+  input[type=range] { vertical-align:middle; width:140px; }
+  .note { color:var(--muted); font-size:13px; margin-top:22px; line-height:1.6; }
+  a { color:#a996ff; }
+  .err { color:#ff7a7a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Live Emotion Detection</h1>
+  <p class="sub">Make a face: happy, sad, surprised, angry, fearful, disgusted or neutral. A YOLO object-detection model finds your face and names the emotion in real time.</p>
+
+  <div class="stage" id="stage">
+    <div class="start" id="start">
+      <button id="btn">Start camera</button>
+      <p class="meta" id="status">The model (about 40 MB) loads once when you start.</p>
+    </div>
+    <video id="video" playsinline muted></video>
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="bar">
+    <div class="emotion" id="emotion"></div>
+    <div>
+      <label>Confidence <input type="range" id="conf" min="0.1" max="0.9" step="0.05" value="0.4"> <span id="confVal">0.40</span></label>
+      <span class="meta" id="perf" style="margin-left:14px"></span>
+    </div>
+  </div>
+
+  <p class="note">
+    Everything runs <b>in your browser</b> with ONNX Runtime Web. Your camera video never leaves your device.<br>
+    Model: YOLO fine-tuned on the Roboflow <i>emotion-pkesx</i> dataset (CC BY 4.0), 7 emotion classes.<br>
+    Code: <a href="https://github.com/kourshah/emotion-detection-yolo" target="_blank">github.com/kourshah/emotion-detection-yolo</a> · Author: Kai (Kourosh) Shahram
+  </p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
+<script type="module">
+import { letterbox, rgbaToCHW, postprocess } from "./detector.js";
+
+const COLORS = { Happy:"#2ecc71", Sad:"#3498db", Surprise:"#f1c40f", Angry:"#e74c3c", Fear:"#9b59b6", Disgust:"#e67e22", Neutral:"#bdc3c7" };
+
+const $ = (id) => document.getElementById(id);
+const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+const prep = document.createElement("canvas"), pctx = prep.getContext("2d", { willReadFrequently: true });
+let session, inputName, size = 640, backend = "", conf = 0.4;
+let boxes = [], busy = false, fps = 0, last = performance.now();
+
+$("conf").oninput = (e) => { conf = +e.target.value; $("confVal").textContent = conf.toFixed(2); };
+
+// The model is stored in parts under 25 MB (GitHub's upload limit), listed in model/manifest.json.
+async function fetchModel() {
+  const manifest = await (await fetch("model/manifest.json")).json();
+  const total = manifest.bytes, buf = new Uint8Array(total); let got = 0;
+  for (const part of manifest.parts) {
+    const res = await fetch("model/" + part);
+    if (!res.ok) throw new Error(`Could not load model/${part} (HTTP ${res.status})`);
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf.set(value, got); got += value.length;
+      $("status").textContent = `Loading model… ${Math.round(100 * got / total)}%`;
+    }
+  }
+  if (got !== total) throw new Error("Model download incomplete, please reload the page.");
+  return buf;
+}
+
+async function loadModel() {
+  const bytes = await fetchModel();
+  ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  for (const ep of (navigator.gpu ? ["webgpu", "wasm"] : ["wasm"])) {
+    try { session = await ort.InferenceSession.create(bytes, { executionProviders: [ep] }); backend = ep; break; }
+    catch (e) { console.warn(ep, "failed:", e); }
+  }
+  if (!session) throw new Error("This browser could not run the model.");
+  inputName = session.inputNames[0];
+  size = 640;
+  prep.width = prep.height = size;
+}
+
+async function detect() {
+  const w = video.videoWidth, h = video.videoHeight;
+  const geo = letterbox(w, h, size);
+  pctx.fillStyle = "rgb(114,114,114)"; pctx.fillRect(0, 0, size, size);
+  pctx.drawImage(video, geo.padX, geo.padY, geo.w, geo.h);
+  const input = new ort.Tensor("float32", rgbaToCHW(pctx.getImageData(0, 0, size, size).data, size), [1, 3, size, size]);
+  const out = await session.run({ [inputName]: input });
+  const t = out[session.outputNames[0]];
+  return postprocess(await t.getData(), t.dims, geo, w, h, conf);
+}
+
+function draw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, W, H); ctx.restore(); // mirror view
+  const lw = Math.max(2, W / 250), fs = Math.max(16, W / 32);
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  for (const b of boxes) {
+    const x1 = W - b.x2, x2 = W - b.x1, color = COLORS[b.label] || "#7c5cff";   // mirror box x
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.strokeRect(x1, b.y1, x2 - x1, b.y2 - b.y1);
+    const text = `${b.label} ${(b.score * 100).toFixed(0)}%`, tw = ctx.measureText(text).width + 12;
+    const ty = Math.max(b.y1 - fs - 8, 0);
+    ctx.fillStyle = color; ctx.fillRect(x1 - lw / 2, ty, tw, fs + 8);
+    ctx.fillStyle = "#111"; ctx.fillText(text, x1 + 6, ty + fs);
+  }
+  const top = boxes[0];
+  $("emotion").textContent = top ? `${top.label}  ${(top.score * 100).toFixed(0)}%` : "No face detected";
+  $("emotion").style.color = top ? (COLORS[top.label] || "") : "var(--muted)";
+}
+
+function loop() {
+  if (!busy && video.readyState >= 2) {
+    busy = true;
+    detect().then((b) => {
+      boxes = b;
+      const now = performance.now(); fps = 0.8 * fps + 0.2 * (1000 / (now - last)); last = now;
+      $("perf").textContent = `${fps.toFixed(1)} FPS · ${backend.toUpperCase()}`;
+    }).catch((e) => console.error(e)).finally(() => { busy = false; });
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+$("btn").onclick = async () => {
+  $("btn").disabled = true;
+  try {
+    if (!session) await loadModel();
+    $("status").textContent = "Starting camera…";
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+    await video.play();
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    $("stage").style.aspectRatio = `${canvas.width}/${canvas.height}`;
+    $("start").style.display = "none"; canvas.style.display = "block";
+    requestAnimationFrame(loop);
+  } catch (e) {
+    $("status").innerHTML = `<span class="err">${e.message || e}</span>`;
+    $("btn").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
