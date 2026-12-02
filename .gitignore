@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Training outputs and downloaded data
+runs/
+emotion-3/
+datasets/
+
+# Pretrained base weights (downloaded automatically)
+yolov8*.pt
+yolo11*.pt
+
+# Secrets
+.env
+
+# Demo screenshots
+screenshot_*.png

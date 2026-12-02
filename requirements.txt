@@ -1,0 +1,6 @@
+ultralytics>=8.3
+roboflow
+gradio>=5.0
+opencv-python
+matplotlib
+pyyaml

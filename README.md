@@ -1,0 +1,83 @@
+# Emotion Detection with YOLOv8
+
+Detects faces in an image **and** classifies their emotion in a single pass: **Happy, Sad, Surprise, Angry, Fear, Disgust, Neutral**. Includes a **live webcam demo**: make a face and the model labels it in real time.
+
+**Author:** Kai (Kourosh) Shahram
+
+## Highlights
+- Emotion recognition framed as **object detection**: one model localizes the face and labels the emotion together
+- **Transfer learning** from COCO-pretrained YOLOv8 weights (COCO has no emotion classes)
+- **mAP50 60.5%** across 7 emotion classes
+- Real-time demos: a desktop webcam app (OpenCV) and a browser app (Gradio)
+
+## Approach
+1. **First approach, classification:** FER-2013 (48×48 grayscale faces). A CNN from scratch reached 35.0% accuracy, and an MTCNN face detector + MobileNetV2 classifier reached 45.9%. Classification only names the emotion. It cannot say *where* the face is.
+2. **Final approach, object detection:** the [emotion-pkesx](https://universe.roboflow.com/munirah-1tk9r/emotion-pkesx/dataset/3) dataset (Roboflow, CC BY 4.0) annotates each emotion as its own bounding-box class, so a single YOLO model does both steps at once.
+
+## Dataset
+7 classes, 550–920 annotated faces per class in the training set, so every class is well above the 200-per-class minimum.
+
+![Class distribution](assets/class_distribution.png)
+
+## Training
+YOLOv8n, transfer learning from COCO weights, 30 epochs, 640 px images, batch 16, early stopping (patience 10), Tesla T4 GPU.
+
+![Training curves](assets/training_curves.png)
+
+## Results (validation set, 431 images)
+| Metric | Value |
+|---|---|
+| **mAP50** | **60.5%** |
+| mAP50-95 | 38.6% |
+| Precision | 58.3% |
+| Recall | 60.0% |
+| Inference | ~2.4 ms per image (T4) |
+
+**Per class (mAP50):**
+
+| Happy | Sad | Surprise | Fear | Angry | Neutral | Disgust |
+|---|---|---|---|---|---|---|
+| 74.7% | 68.9% | 64.6% | 60.9% | 53.4% | 52.5% | 48.2% |
+
+Clear expressions such as **Happy** and **Sad** are the easiest to detect. Subtle ones such as **Disgust** and **Neutral** are hardest, and they are often confused with similar expressions.
+
+## Team benchmark
+This work was part of a team project (AASD 4014 Deep Learning II, George Brown Polytechnic, 2026) that I led as project manager. The team compared seven detectors on the same dataset:
+
+| Model | mAP50 |
+|---|---|
+| SSDLite + MobileNetV3 | 52.7% |
+| Faster R-CNN | 58.0% |
+| RetinaNet | 59.4% |
+| **YOLOv8n (this repo)** | **60.5%** |
+| YOLO11n | 65.6% |
+| YOLO11s | 67.2% |
+
+The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. Only the YOLOv8n code is published here.
+
+## Repository structure
+```
+notebooks/emotion_detection_yolov8.ipynb   data analysis, training, evaluation, sample predictions
+demo/webcam_demo.py                        live webcam demo (desktop window)
+demo/app.py                                live webcam demo (browser, Gradio)
+assets/                                    charts used in this README
+requirements.txt
+```
+
+## How to run
+
+**Train:** open the notebook in Google Colab or Kaggle with a GPU. You need a free [Roboflow](https://roboflow.com) API key. Set it as the environment variable `ROBOFLOW_API_KEY`, or paste it in Section 2. Never commit a real key.
+
+**Live demo:** copy your trained `best.pt` into `demo/`, then:
+```bash
+pip install -r requirements.txt
+cd demo
+python webcam_demo.py      # desktop window: Q to quit, S to save a screenshot
+python app.py              # browser app at http://127.0.0.1:7860
+```
+
+## Tech stack
+Python · Ultralytics YOLO · PyTorch · OpenCV · Gradio · Roboflow · Google Colab (T4 GPU)
+
+## Credits
+Dataset: [emotion-pkesx](https://universe.roboflow.com/munirah-1tk9r/emotion-pkesx/dataset/3) by munirah-1tk9r on Roboflow Universe, CC BY 4.0.
