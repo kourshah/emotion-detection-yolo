@@ -2,6 +2,8 @@
   "bytes": 37937656,
   "parts": [
     "best.onnx.part1",
-    "best.onnx.part2"
+    "best.onnx.part2",
+    "best.onnx.part3",
+    "best.onnx.part4"
   ]
 }
