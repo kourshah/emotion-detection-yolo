@@ -1,4 +1,4 @@
-# Emotion Detection with YOLOv8
+# Emotion Detection with YOLOv8 & YOLO11
 
 Detects faces in an image **and** classifies their emotion in a single pass: **Happy, Sad, Surprise, Angry, Fear, Disgust, Neutral**. Includes a **live webcam demo**: make a face and the model labels it in real time.
 
@@ -10,7 +10,7 @@ Open the link, click **Start camera** and change your expression. The model runs
 ## Highlights
 - Emotion recognition framed as **object detection**: one model localizes the face and labels the emotion together
 - **Transfer learning** from COCO-pretrained YOLOv8 weights (COCO has no emotion classes)
-- **mAP50 60.5%** across 7 emotion classes
+- **YOLOv8n: mAP50 60.5%**, **YOLO11s: mAP50 59.9%** across 7 emotion classes (both trained by me)
 - **Live browser demo** (GitHub Pages): the model is exported to **ONNX** and runs client-side with **ONNX Runtime Web** (WebGPU, WebAssembly fallback)
 - Desktop demos: a webcam app (OpenCV) and a local web app (Gradio)
 
@@ -53,13 +53,16 @@ This work was part of a team project (AASD 4014 Deep Learning II, George Brown P
 | SSDLite + MobileNetV3 | 52.7% |
 | Faster R-CNN | 58.0% |
 | RetinaNet | 59.4% |
-| **YOLOv8n (this repo)** | **60.5%** |
+| **YOLOv8n (mine)** | **60.5%** |
 | YOLO11n | 65.6% |
-| YOLO11s | 67.2% |
+| YOLO11s (team run) | 67.2% |
+| **YOLO11s (mine, live demo)** | **59.9%** |
 
-The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. Only the YOLOv8n code is published here.
+The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. The YOLOv8n notebook is published here; the live demo uses my own YOLO11s run.
 
 ## Live browser demo: how it works
+The live demo runs a **YOLO11s** model that I fine-tuned on the same dataset (30 epochs, 640 px, early stopping, **mAP50 59.9%**). The dataset is small, so predictions vary with lighting, camera angle and how strong the expression is.
+
 1. The trained PyTorch model is exported to **ONNX** (`yolo export format=onnx`).
 2. A static web page (`docs/`) loads the model with **ONNX Runtime Web**. It uses the GPU through **WebGPU** where available, otherwise **WebAssembly** on the CPU.
 3. Each webcam frame is letterboxed to 640×640, run through the model, and decoded in JavaScript (box decoding + non-maximum suppression). The boxes and emotion labels are drawn on the mirrored video.

@@ -30,7 +30,7 @@
 <body>
 <main>
   <h1>Live Emotion Detection</h1>
-  <p class="sub">Make a face: happy, sad, surprised, angry, fearful, disgusted or neutral. A YOLO object-detection model finds your face and names the emotion in real time.</p>
+  <p class="sub">Make a face: happy, sad, surprised, angry, fearful, disgusted or neutral. A <b>YOLO11s</b> object-detection model, fine-tuned by me, finds your face and names the emotion in real time.</p>
 
   <div class="stage" id="stage">
     <div class="start" id="start">
@@ -51,7 +51,7 @@
 
   <p class="note">
     Everything runs <b>in your browser</b> with ONNX Runtime Web. Your camera video never leaves your device.<br>
-    Model: YOLO fine-tuned on the Roboflow <i>emotion-pkesx</i> dataset (CC BY 4.0), 7 emotion classes.<br>
+    Model: YOLO11s fine-tuned on the Roboflow <i>emotion-pkesx</i> dataset (CC BY 4.0), 7 emotion classes, mAP50 59.9%. Trained on a small public dataset, so results vary with lighting, camera angle and how strong the expression is.<br>
     Code: <a href="https://github.com/kourshah/emotion-detection-yolo" target="_blank">github.com/kourshah/emotion-detection-yolo</a> · Author: Kai (Kourosh) Shahram
   </p>
 </main>
