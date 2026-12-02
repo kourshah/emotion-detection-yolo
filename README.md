@@ -58,7 +58,7 @@ This work was part of a team project (AASD 4014 Deep Learning II, George Brown P
 | YOLO11s (team run) | 67.2% |
 | **YOLO11s (mine, live demo)** | **59.9%** |
 
-The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. The YOLOv8n notebook is published here; the live demo uses my own YOLO11s run.
+The newer YOLO11 models scored highest, and the lightweight SSDLite scored lowest. Both of my notebooks (YOLOv8n and YOLO11s) are published here; the live demo uses my YOLO11s model.
 
 ## Live browser demo: how it works
 The live demo runs a **YOLO11s** model that I fine-tuned on the same dataset (30 epochs, 640 px, early stopping, **mAP50 59.9%**). The dataset is small, so predictions vary with lighting, camera angle and how strong the expression is.
@@ -72,7 +72,8 @@ The model file (38 MB) is split into two parts under GitHub's 25 MB upload limit
 
 ## Repository structure
 ```
-notebooks/emotion_detection_yolov8.ipynb   data analysis, training, evaluation, sample predictions
+notebooks/emotion_detection_yolov8.ipynb   YOLOv8n: data analysis, training, evaluation, sample predictions
+notebooks/emotion_detection_yolo11s.ipynb  YOLO11s: same steps as YOLOv8n, plus ONNX export (live demo model)
 demo/webcam_demo.py                        live webcam demo (desktop window)
 demo/app.py                                local web app (Gradio)
 docs/                                      live browser demo (GitHub Pages): index.html, detector.js, model/
